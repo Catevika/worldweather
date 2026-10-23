@@ -1,7 +1,7 @@
 import { Switch } from "@/components/ui/switch";
 import Sun from '@/assets/sun.svg?react';
 import Moon from '@/assets/moon.svg?react';
-import { useTheme } from "@/provider";
+import { useTheme } from "@/provider/themeContext";
 
 export default function LightDarkToggle() {
   const { theme, toggleTheme } = useTheme();

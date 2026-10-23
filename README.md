@@ -44,8 +44,8 @@ Live demo available at [https://worldweather-one.vercel.app](https://worldweathe
 ## Tech Stack
 
 - **Frontend Framework:** React 19
-- **Language:** TypeScript 5.9
-- **Build Tool:** Vite 7.2
+- **Language:** TypeScript 6
+- **Build Tool:** Vite 8
 - **Styling:** Tailwind CSS 4
 - **UI Components:** shadcn UI
 - **State Management:** TanStack React Query (React Query)
@@ -59,7 +59,7 @@ Live demo available at [https://worldweather-one.vercel.app](https://worldweathe
 
 ### Prerequisites
 
-- Node.js (v18 or higher)
+- Node.js (v20.19 or higher, or v22.12 or higher)
 - npm or yarn package manager
 - OpenWeatherMap API key (free tier available)
 

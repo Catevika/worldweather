@@ -1,12 +1,11 @@
 import type { Coords } from '@/types/types';
-import { MaptilerLayer } from '@maptiler/leaflet-maptilersdk';
 import * as L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { useEffect } from 'react';
 import { MapContainer, Marker, TileLayer, useMap } from 'react-leaflet';
 import markerIcon from 'leaflet/dist/images/marker-icon.png';
 import markerShadow from 'leaflet/dist/images/marker-shadow.png';
-import { useTheme } from "@/provider";
+import { useTheme } from "@/provider/themeContext";
 
 const API_KEY = import.meta.env.VITE_API_KEY;
 const MAPTILE_API_KEY = import.meta.env.VITE_MAPTILE_API_KEY;
@@ -70,7 +69,7 @@ function MapClick({
 	}, [map, coords.lat, coords.lon]);
 
 	useEffect(() => {
-		const handler = (e: any) => {
+		const handler = (e: L.LeafletMouseEvent) => {
 			const { lat, lng } = e.latlng;
 			onMapClick(lat, lng);
 		};
@@ -89,61 +88,45 @@ function MapTileLayer() {
 	const { theme } = useTheme();
 
 	useEffect(() => {
-		let activeLayer: any | null = null;
-		const controller = new AbortController();
+		const osmLayer = L.tileLayer(
+			"https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
+			{
+				attribution: "© OpenStreetMap contributors",
+			}
+		);
 
-		// If no MapTiler API key is provided, fall back to OpenStreetMap tiles
 		if (!MAPTILE_API_KEY) {
-			const osm = new L.TileLayer(
-				"https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
-				{
-					attribution: "© OpenStreetMap contributors",
-				}
-			);
-			osm.addTo(map);
-			activeLayer = osm;
+			osmLayer.addTo(map);
 			return () => {
-				map.removeLayer(osm);
+				map.removeLayer(osmLayer);
 			};
 		}
 
 		const styleName = theme === "dark" ? "dataviz-v4-dark" : "dataviz-v4";
-		const styleUrl = `https://api.maptiler.com/maps/${styleName}/style.json?key=${MAPTILE_API_KEY}`;
-
-		(async () => {
-			try {
-				const resp = await fetch(styleUrl, { signal: controller.signal });
-				if (!resp.ok) throw new Error(`Style fetch failed: ${resp.status}`);
-				const styleJson = await resp.json();
-				// Pass a full StyleSpecification object to MaptilerLayer to avoid setStyle URL problems.
-				const tileLayer = new MaptilerLayer({
-					style: styleJson,
-					apiKey: MAPTILE_API_KEY,
-				});
-				tileLayer.addTo(map);
-				activeLayer = tileLayer;
-			} catch (err: any) {
-				if (err.name === "AbortError") return;
-				console.warn(
-					"MapTiler style load failed, falling back to OpenStreetMap tiles",
-					err
-				);
-				const osm = new L.TileLayer(
-					"https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
-					{
-						attribution: "© OpenStreetMap contributors",
-					}
-				);
-				osm.addTo(map);
-				activeLayer = osm;
+		const maptilerLayer = L.tileLayer(
+			`https://api.maptiler.com/maps/${styleName}/256/{z}/{x}/{y}.png?key=${MAPTILE_API_KEY}`,
+			{
+				attribution: "© MapTiler © OpenStreetMap contributors",
 			}
-		})();
+		);
+		let fellBack = false;
+		const handleTileError = () => {
+			if (fellBack) return;
+			fellBack = true;
+			console.warn(
+				"MapTiler tiles failed to load, falling back to OpenStreetMap tiles"
+			);
+			map.removeLayer(maptilerLayer);
+			osmLayer.addTo(map);
+		};
+
+		maptilerLayer.on("tileerror", handleTileError);
+		maptilerLayer.addTo(map);
 
 		return () => {
-			controller.abort();
-			if (activeLayer) {
-				map.removeLayer(activeLayer);
-			}
+			maptilerLayer.off("tileerror", handleTileError);
+			map.removeLayer(maptilerLayer);
+			if (map.hasLayer(osmLayer)) map.removeLayer(osmLayer);
 		};
 	}, [map, theme]);
 
